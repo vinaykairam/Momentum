@@ -137,9 +137,9 @@ def _call_gemini(content: str, contexts: list[_StreamContext]) -> list[StreamSug
     )
     user = f"Streams catalog:\n\n{_format_streams_for_prompt(contexts)}\n\nCapture:\n{content.strip()}"
     model = settings.gemini_model
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    url = f"{settings.gemini_base_url.rstrip('/')}/v1beta/models/{model}:generateContent"
 
-    with httpx.Client(timeout=30.0) as client:
+    with httpx.Client(timeout=30.0 * settings.gemini_timeout_scale) as client:
         response = client.post(
             url,
             params={"key": settings.gemini_api_key},

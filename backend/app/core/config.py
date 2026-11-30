@@ -20,6 +20,10 @@ class Settings(BaseSettings):
     seed_demo_data: bool = False
     gemini_api_key: str | None = None
     gemini_model: str = "gemini-3.5-flash"
+    # Point at a Gemini-compatible server (e.g. the local-llm gateway) instead of Google.
+    gemini_base_url: str = "https://generativelanguage.googleapis.com"
+    # Multiplies every Gemini request timeout; raise it for slower local models.
+    gemini_timeout_scale: float = 1.0
 
 
 settings = Settings()

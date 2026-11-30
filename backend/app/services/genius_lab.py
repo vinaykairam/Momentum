@@ -255,9 +255,9 @@ def _generate_lesson_text(subject: str, number: int, math_done: int) -> str | No
         "ANSWERS - the answers to the 2 practice questions with a one-line explanation each.\n"
         "\nKeep it focused: around 500 to 700 words with a story, or 300 to 450 without one."
     )
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{settings.gemini_model}:generateContent"
+    url = f"{settings.gemini_base_url.rstrip('/')}/v1beta/models/{settings.gemini_model}:generateContent"
     try:
-        with httpx.Client(timeout=60.0) as client:
+        with httpx.Client(timeout=60.0 * settings.gemini_timeout_scale) as client:
             response = client.post(
                 url,
                 params={"key": settings.gemini_api_key},

@@ -33,9 +33,9 @@ def _item_context(item: Item) -> str:
 def _gemini_json(system: str, user: str) -> dict | None:
     if not settings.gemini_api_key:
         return None
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{settings.gemini_model}:generateContent"
+    url = f"{settings.gemini_base_url.rstrip('/')}/v1beta/models/{settings.gemini_model}:generateContent"
     try:
-        with httpx.Client(timeout=30.0) as client:
+        with httpx.Client(timeout=30.0 * settings.gemini_timeout_scale) as client:
             response = client.post(
                 url,
                 params={"key": settings.gemini_api_key},
