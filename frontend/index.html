@@ -7,9 +7,14 @@
     <meta name="theme-color" content="#fafafa" />
     <meta name="description" content="A personal operating system for maintaining momentum across life." />
     <title>Momentum</title>
+    <!-- Browsers that can run the app (ES modules) hide the server-rendered fallback below. -->
+    <script>
+      if ('noModule' in document.createElement('script')) document.documentElement.className += ' js'
+    </script>
+    <style>.js .nojs-root { display: none; }</style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="nojs-root"><!--# include virtual="/nojs/today" --></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

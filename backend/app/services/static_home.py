@@ -1,3 +1,9 @@
+"""Server-rendered HTML for browsers that can't run the React app (e.g. e-ink readers).
+
+nginx inserts the Today fragment into index.html with SSI. Browsers that can run the
+app hide it, and React replaces it on mount. Item pages and the Done form are plain HTML.
+"""
+
 from __future__ import annotations
 
 from html import escape
@@ -8,40 +14,23 @@ from app.schemas.focus import FocusRecommendation
 if TYPE_CHECKING:
     from app.models import Item
 
-# The e-ink page shows only this stream and its sub-streams (e.g. Lab).
-LEARN_STREAM_NAME = "Learn"
-
-EINK_STYLES = """
-:root {
-  color-scheme: light;
-  --eink-scale: 2.5;
-  --background: #fafafa;
-  --foreground: #0a0a0a;
-  --muted: #737373;
-  --border: rgba(0, 0, 0, 0.12);
-}
-
-* {
-  box-sizing: border-box;
-}
-
-body {
-  margin: 0;
-  min-height: 100vh;
-  background: var(--background);
-  color: var(--foreground);
-  font-family: "SF Pro Display", "Inter", system-ui, -apple-system, sans-serif;
-  -webkit-font-smoothing: antialiased;
-}
-
-main {
+NOJS_STYLES = """
+.nojs {
+  --nojs-scale: 2.5;
+  --nojs-fg: #0a0a0a;
+  --nojs-muted: #737373;
+  --nojs-border: rgba(0, 0, 0, 0.12);
   max-width: 100%;
   margin: 0 auto;
-  padding: calc(2rem * var(--eink-scale)) calc(1.25rem * var(--eink-scale))
-    calc(2.5rem * var(--eink-scale));
+  padding: calc(2rem * var(--nojs-scale)) calc(1.25rem * var(--nojs-scale))
+    calc(2.5rem * var(--nojs-scale));
+  background: #fafafa;
+  color: var(--nojs-fg);
+  font-family: "SF Pro Display", "Inter", system-ui, -apple-system, sans-serif;
 }
-
-.page-header {
+.nojs * { box-sizing: border-box; }
+.nojs a { color: inherit; }
+.nojs-header {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
@@ -49,133 +38,109 @@ main {
   gap: 1rem;
   margin: 0 0 3.5rem;
 }
-
-h1 {
+.nojs h1 {
   margin: 0;
-  font-size: calc(1.875rem * var(--eink-scale));
+  font-size: calc(1.875rem * var(--nojs-scale));
   font-weight: 400;
   letter-spacing: -0.025em;
   line-height: 1.2;
 }
-
-.reload-link {
-  font-size: calc(1rem * var(--eink-scale));
-  color: var(--muted);
+.nojs-small-link {
+  font-size: calc(1rem * var(--nojs-scale));
+  color: var(--nojs-muted);
   text-decoration: none;
-  padding: calc(0.375rem * var(--eink-scale)) 0;
-  min-height: calc(1.5rem * var(--eink-scale));
-  display: inline-flex;
-  align-items: center;
+  padding: calc(0.375rem * var(--nojs-scale)) 0;
 }
-
-.reload-link:active {
-  color: var(--foreground);
-}
-
-.empty-state {
+.nojs-empty {
   padding: 4rem 0;
   text-align: center;
-  font-size: calc(1.5rem * var(--eink-scale));
-  color: var(--muted);
+  font-size: calc(1.5rem * var(--nojs-scale));
+  color: var(--nojs-muted);
 }
-
-.stream-divider {
+.nojs-divider {
   height: 1px;
   margin: 2rem 1rem;
   border: none;
-  background: var(--border);
+  background: var(--nojs-border);
 }
-
-.stream-group {
+.nojs-group {
   padding: 1.5rem 0.75rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--nojs-border);
   border-radius: 1.25rem;
-  background: rgba(0, 0, 0, 0.02);
 }
-
-.stream-group-title {
+.nojs-group-title {
   margin: 0 0 1.25rem;
   padding: 0 0.5rem;
-  font-size: calc(1.125rem * var(--eink-scale));
-  font-weight: 400;
-  color: var(--muted);
+  font-size: calc(1.125rem * var(--nojs-scale));
+  color: var(--nojs-muted);
   letter-spacing: 0.02em;
 }
-
-.stream-group-items .focus-item + .focus-item {
-  border-top: 1px solid var(--border);
-}
-
-.stream-group-items .focus-item:first-child {
-  padding-top: 1.25rem;
-}
-
-.focus-item {
+.nojs-group .nojs-item + .nojs-item { border-top: 1px solid var(--nojs-border); }
+.nojs-item {
   display: block;
-  padding: 0.25rem 0.5rem 1rem;
+  padding: 1rem 0.5rem;
+  text-decoration: none;
 }
-
-.stream-group-items .focus-item {
-  padding-left: 0.5rem;
-  padding-right: 0.5rem;
-}
-
-.focus-stream {
+.nojs-stream {
   display: block;
-  font-size: calc(1.125rem * var(--eink-scale));
-  color: var(--muted);
+  font-size: calc(1.125rem * var(--nojs-scale));
+  color: var(--nojs-muted);
   line-height: 1.35;
 }
-
-.focus-action {
+.nojs-action {
   display: block;
   margin-top: 0.5rem;
-  font-size: calc(1.5rem * var(--eink-scale));
+  font-size: calc(1.5rem * var(--nojs-scale));
   font-weight: 500;
   line-height: 1.4;
-  letter-spacing: -0.01em;
 }
-
-.focus-meta {
+.nojs-meta {
   display: block;
   margin-top: 0.5rem;
-  font-size: calc(1rem * var(--eink-scale));
-  color: var(--muted);
+  font-size: calc(1rem * var(--nojs-scale));
+  color: var(--nojs-muted);
 }
-
-.focus-link {
+.nojs-link {
   display: block;
   margin-top: 0.75rem;
-  font-size: calc(1rem * var(--eink-scale));
-  color: var(--foreground);
-  overflow-wrap: anywhere;
+  font-size: calc(1rem * var(--nojs-scale));
+  overflow-wrap: break-word;
+  word-wrap: break-word;
 }
-
-.focus-body {
+.nojs-body {
   margin-top: 1.25rem;
-  font-size: calc(1.125rem * var(--eink-scale));
+  font-size: calc(1.125rem * var(--nojs-scale));
   line-height: 1.55;
 }
-
-.focus-body h3 {
+.nojs-body h3 {
   margin: 1.75em 0 0.5em;
-  font-size: calc(1rem * var(--eink-scale));
+  font-size: calc(1rem * var(--nojs-scale));
   font-weight: 600;
   letter-spacing: 0.04em;
 }
-
-.focus-body h3:first-child {
-  margin-top: 0;
-}
-
-.focus-body p {
+.nojs-body p {
   margin: 0 0 0.9em;
   white-space: pre-line;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
 }
-
-.focus-label {
-  font-weight: 600;
+.nojs-label { font-weight: 600; }
+.nojs-done {
+  display: block;
+  width: 100%;
+  margin-top: 2.5rem;
+  padding: calc(0.75rem * var(--nojs-scale));
+  font: inherit;
+  font-size: calc(1.25rem * var(--nojs-scale));
+  color: #fafafa;
+  background: var(--nojs-fg);
+  border: none;
+  border-radius: 0.75rem;
+}
+.nojs-status {
+  margin-top: 2.5rem;
+  font-size: calc(1.125rem * var(--nojs-scale));
+  color: var(--nojs-muted);
 }
 """
 
@@ -225,67 +190,74 @@ def render_text_block(text: str) -> str:
     return "".join(parts)
 
 
-def render_focus_item(item: FocusRecommendation, *, nested: bool, detail: Item | None = None) -> str:
+def _render_focus_link(rec: FocusRecommendation, *, nested: bool) -> str:
     stream_label = (
-        escape(item.stream_name)
-        if nested
-        else escape(format_stream_label(item.stream_name, item.parent_stream_name))
+        escape(rec.stream_name) if nested else escape(format_stream_label(rec.stream_name, rec.parent_stream_name))
     )
-    html = [
-        '<article class="focus-item">',
-        f'<span class="focus-stream">{stream_label}</span>',
-        f'<span class="focus-action">{escape(item.action)}</span>',
-    ]
-
-    minutes = item.estimated_minutes or (detail.estimated_duration if detail else None)
-    if minutes:
-        html.append(f'<span class="focus-meta">About {minutes} min</span>')
-
-    if detail is not None:
-        if detail.url:
-            url = escape(detail.url)
-            html.append(f'<a class="focus-link" href="{url}">{url}</a>')
-        body: list[str] = []
-        first_step = detail.first_step or item.first_step
-        if first_step:
-            body.append(f'<p><span class="focus-label">First step:</span> {escape(first_step)}</p>')
-        if detail.description:
-            body.append(render_text_block(detail.description))
-        if detail.notes:
-            body.append(f"<h3>NOTES</h3>{render_text_block(detail.notes)}")
-        if body:
-            html.append(f'<div class="focus-body">{"".join(body)}</div>')
-
-    html.append("</article>")
-    return "".join(html)
+    inner = f'<span class="nojs-stream">{stream_label}</span><span class="nojs-action">{escape(rec.action)}</span>'
+    if rec.item_id is None:
+        return f'<div class="nojs-item">{inner}</div>'
+    return f'<a class="nojs-item" href="/nojs/items/{rec.item_id}">{inner}</a>'
 
 
-def render_today_page(focus: list[FocusRecommendation], items: dict[int, Item] | None = None) -> str:
-    items = items or {}
+def render_today_fragment(focus: list[FocusRecommendation]) -> str:
+    """The Today list, inserted into index.html by nginx (no <html>/<body>)."""
     if not focus:
-        body = '<p class="empty-state">Nothing to learn today.</p>'
+        body = '<p class="nojs-empty">Nothing queued for today.</p>'
     else:
         sections: list[str] = []
-        groups = group_focus_recommendations(focus)
-        for index, (parent_name, group_items, is_grouped) in enumerate(groups):
+        for index, (parent_name, group_items, is_grouped) in enumerate(group_focus_recommendations(focus)):
             if index > 0:
-                sections.append('<hr class="stream-divider" aria-hidden="true">')
-
-            item_html = "".join(
-                render_focus_item(rec, nested=is_grouped, detail=items.get(rec.item_id or -1))
-                for rec in group_items
-            )
+                sections.append('<hr class="nojs-divider" aria-hidden="true">')
+            links = "".join(_render_focus_link(rec, nested=is_grouped) for rec in group_items)
             if is_grouped and parent_name:
                 sections.append(
-                    f'<section class="stream-group">'
-                    f'<p class="stream-group-title">{escape(parent_name)}</p>'
-                    f'<div class="stream-group-items">{item_html}</div>'
-                    f"</section>"
+                    f'<section class="nojs-group"><p class="nojs-group-title">{escape(parent_name)}</p>{links}</section>'
                 )
             else:
-                sections.append(f'<section>{item_html}</section>')
-
+                sections.append(f"<section>{links}</section>")
         body = "".join(sections)
+
+    return (
+        f"<style>{NOJS_STYLES}</style>"
+        '<main class="nojs">'
+        '<header class="nojs-header"><h1>Today</h1>'
+        '<a class="nojs-small-link" href="/">Reload page</a></header>'
+        f"{body}</main>"
+    )
+
+
+def render_item_page(item: Item, stream_label: str) -> str:
+    """Full content of one item, with a plain-form Done button."""
+    parts = [
+        '<header class="nojs-header"><a class="nojs-small-link" href="/">&larr; Today</a></header>',
+        f'<span class="nojs-stream">{escape(stream_label)}</span>',
+        f"<h1>{escape(item.title)}</h1>",
+    ]
+    if item.estimated_duration:
+        parts.append(f'<span class="nojs-meta">About {item.estimated_duration} min</span>')
+    if item.url:
+        url = escape(item.url)
+        parts.append(f'<a class="nojs-link" href="{url}">{url}</a>')
+
+    body: list[str] = []
+    if item.first_step:
+        body.append(f'<p><span class="nojs-label">First step:</span> {escape(item.first_step)}</p>')
+    if item.description:
+        body.append(render_text_block(item.description))
+    if item.notes:
+        body.append(f"<h3>NOTES</h3>{render_text_block(item.notes)}")
+    if body:
+        parts.append(f'<div class="nojs-body">{"".join(body)}</div>')
+
+    status = item.status.value if hasattr(item.status, "value") else str(item.status)
+    if status in ("completed", "archived"):
+        parts.append(f'<p class="nojs-status">This item is {escape(status)}.</p>')
+    else:
+        parts.append(
+            f'<form method="post" action="/nojs/items/{item.id}/done">'
+            '<button class="nojs-done" type="submit">Done</button></form>'
+        )
 
     return f"""<!doctype html>
 <html lang="en">
@@ -293,17 +265,11 @@ def render_today_page(focus: list[FocusRecommendation], items: dict[int, Item] |
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light" />
-    <title>Learn · Momentum</title>
-    <style>{EINK_STYLES}</style>
+    <title>{escape(item.title)} · Momentum</title>
+    <style>body {{ margin: 0; background: #fafafa; }}{NOJS_STYLES}</style>
   </head>
   <body>
-    <main>
-      <header class="page-header">
-        <h1>Learn</h1>
-        <a class="reload-link" href="/eink">Reload page</a>
-      </header>
-      {body}
-    </main>
+    <main class="nojs">{"".join(parts)}</main>
   </body>
 </html>
 """

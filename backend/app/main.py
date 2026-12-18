@@ -6,20 +6,18 @@ from datetime import date, timedelta
 
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
 
 from sqlalchemy import text
 
-from app.api.routes import focus, items, streams
+from app.api.routes import focus, items, nojs, streams
 from app.core.config import settings
 from app.core.database import Base, SessionLocal, engine, get_db
 from app.models import Item, Stream
 from app.models.item import ItemEffort, ItemImportance, ItemStatus, ItemType
 from app.models.stream import StreamCategory, StreamType
 from app.services import genius_lab, workout
-from app.services.momentum_engine import generate_daily_focus, refresh_all_stream_momentum
-from app.services.static_home import LEARN_STREAM_NAME, render_today_page
+from app.services.momentum_engine import refresh_all_stream_momentum
 from app.services.stream_constants import DEFAULT_STREAM_DESCRIPTIONS, WORKOUT_SUB_STREAMS
 
 
@@ -208,22 +206,10 @@ app.add_middleware(
 app.include_router(streams.router, prefix="/api")
 app.include_router(items.router, prefix="/api")
 app.include_router(focus.router, prefix="/api")
+app.include_router(nojs.router)
 
 
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "app": settings.app_name}
 
-
-@app.get("/eink", response_class=HTMLResponse)
-def eink_home(db: Session = Depends(get_db)) -> HTMLResponse:
-    refresh_all_stream_momentum(db)
-    db.commit()
-    focus = [
-        rec
-        for rec in generate_daily_focus(db)
-        if LEARN_STREAM_NAME in (rec.stream_name, rec.parent_stream_name)
-    ]
-    item_ids = [rec.item_id for rec in focus if rec.item_id is not None]
-    items = {item.id: item for item in db.query(Item).filter(Item.id.in_(item_ids)).all()} if item_ids else {}
-    return HTMLResponse(content=render_today_page(focus, items))
