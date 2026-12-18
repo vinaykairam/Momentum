@@ -1,8 +1,15 @@
 from __future__ import annotations
 
 from html import escape
+from typing import TYPE_CHECKING
 
 from app.schemas.focus import FocusRecommendation
+
+if TYPE_CHECKING:
+    from app.models import Item
+
+# The e-ink page shows only this stream and its sub-streams (e.g. Lab).
+LEARN_STREAM_NAME = "Learn"
 
 EINK_STYLES = """
 :root {
@@ -128,6 +135,48 @@ h1 {
   line-height: 1.4;
   letter-spacing: -0.01em;
 }
+
+.focus-meta {
+  display: block;
+  margin-top: 0.5rem;
+  font-size: calc(1rem * var(--eink-scale));
+  color: var(--muted);
+}
+
+.focus-link {
+  display: block;
+  margin-top: 0.75rem;
+  font-size: calc(1rem * var(--eink-scale));
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+}
+
+.focus-body {
+  margin-top: 1.25rem;
+  font-size: calc(1.125rem * var(--eink-scale));
+  line-height: 1.55;
+}
+
+.focus-body h3 {
+  margin: 1.75em 0 0.5em;
+  font-size: calc(1rem * var(--eink-scale));
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.focus-body h3:first-child {
+  margin-top: 0;
+}
+
+.focus-body p {
+  margin: 0 0 0.9em;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.focus-label {
+  font-weight: 600;
+}
 """
 
 
@@ -158,32 +207,74 @@ def group_focus_recommendations(
     return [(parent, items, grouped) for parent, items, grouped in groups]
 
 
-def render_focus_item(item: FocusRecommendation, *, nested: bool) -> str:
+def _is_heading(block: str) -> bool:
+    """Lesson section headings are short all-caps lines, e.g. "THE STORY"."""
+    return "\n" not in block and len(block) <= 60 and block.isupper()
+
+
+def render_text_block(text: str) -> str:
+    parts: list[str] = []
+    for block in text.strip().split("\n\n"):
+        block = block.strip()
+        if not block:
+            continue
+        if _is_heading(block):
+            parts.append(f"<h3>{escape(block)}</h3>")
+        else:
+            parts.append(f"<p>{escape(block)}</p>")
+    return "".join(parts)
+
+
+def render_focus_item(item: FocusRecommendation, *, nested: bool, detail: Item | None = None) -> str:
     stream_label = (
         escape(item.stream_name)
         if nested
         else escape(format_stream_label(item.stream_name, item.parent_stream_name))
     )
-    action = escape(item.action)
-    return (
-        f'<article class="focus-item">'
-        f'<span class="focus-stream">{stream_label}</span>'
-        f'<span class="focus-action">{action}</span>'
-        f"</article>"
-    )
+    html = [
+        '<article class="focus-item">',
+        f'<span class="focus-stream">{stream_label}</span>',
+        f'<span class="focus-action">{escape(item.action)}</span>',
+    ]
+
+    minutes = item.estimated_minutes or (detail.estimated_duration if detail else None)
+    if minutes:
+        html.append(f'<span class="focus-meta">About {minutes} min</span>')
+
+    if detail is not None:
+        if detail.url:
+            url = escape(detail.url)
+            html.append(f'<a class="focus-link" href="{url}">{url}</a>')
+        body: list[str] = []
+        first_step = detail.first_step or item.first_step
+        if first_step:
+            body.append(f'<p><span class="focus-label">First step:</span> {escape(first_step)}</p>')
+        if detail.description:
+            body.append(render_text_block(detail.description))
+        if detail.notes:
+            body.append(f"<h3>NOTES</h3>{render_text_block(detail.notes)}")
+        if body:
+            html.append(f'<div class="focus-body">{"".join(body)}</div>')
+
+    html.append("</article>")
+    return "".join(html)
 
 
-def render_today_page(focus: list[FocusRecommendation]) -> str:
+def render_today_page(focus: list[FocusRecommendation], items: dict[int, Item] | None = None) -> str:
+    items = items or {}
     if not focus:
-        body = '<p class="empty-state">Nothing queued for today.</p>'
+        body = '<p class="empty-state">Nothing to learn today.</p>'
     else:
         sections: list[str] = []
         groups = group_focus_recommendations(focus)
-        for index, (parent_name, items, is_grouped) in enumerate(groups):
+        for index, (parent_name, group_items, is_grouped) in enumerate(groups):
             if index > 0:
                 sections.append('<hr class="stream-divider" aria-hidden="true">')
 
-            item_html = "".join(render_focus_item(item, nested=is_grouped) for item in items)
+            item_html = "".join(
+                render_focus_item(rec, nested=is_grouped, detail=items.get(rec.item_id or -1))
+                for rec in group_items
+            )
             if is_grouped and parent_name:
                 sections.append(
                     f'<section class="stream-group">'
@@ -202,13 +293,13 @@ def render_today_page(focus: list[FocusRecommendation]) -> str:
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light" />
-    <title>Today · Momentum</title>
+    <title>Learn · Momentum</title>
     <style>{EINK_STYLES}</style>
   </head>
   <body>
     <main>
       <header class="page-header">
-        <h1>Today</h1>
+        <h1>Learn</h1>
         <a class="reload-link" href="/eink">Reload page</a>
       </header>
       {body}

@@ -19,7 +19,7 @@ from app.models.item import ItemEffort, ItemImportance, ItemStatus, ItemType
 from app.models.stream import StreamCategory, StreamType
 from app.services import genius_lab, workout
 from app.services.momentum_engine import generate_daily_focus, refresh_all_stream_momentum
-from app.services.static_home import render_today_page
+from app.services.static_home import LEARN_STREAM_NAME, render_today_page
 from app.services.stream_constants import DEFAULT_STREAM_DESCRIPTIONS, WORKOUT_SUB_STREAMS
 
 
@@ -219,5 +219,11 @@ def health() -> dict[str, str]:
 def eink_home(db: Session = Depends(get_db)) -> HTMLResponse:
     refresh_all_stream_momentum(db)
     db.commit()
-    focus = generate_daily_focus(db)
-    return HTMLResponse(content=render_today_page(focus))
+    focus = [
+        rec
+        for rec in generate_daily_focus(db)
+        if LEARN_STREAM_NAME in (rec.stream_name, rec.parent_stream_name)
+    ]
+    item_ids = [rec.item_id for rec in focus if rec.item_id is not None]
+    items = {item.id: item for item in db.query(Item).filter(Item.id.in_(item_ids)).all()} if item_ids else {}
+    return HTMLResponse(content=render_today_page(focus, items))
