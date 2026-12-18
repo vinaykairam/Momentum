@@ -367,3 +367,57 @@ def lesson_neighbors(db: Session, item: Item) -> dict[str, dict | None]:
         return {"id": found.id, "title": found.title} if found else None
 
     return {"previous": ref(number - 1), "next": ref(number + 1)}
+
+
+def _lesson_section(text: str, heading: str) -> str:
+    """The body under an all-caps section heading such as "THE IDEA", up to the next heading."""
+    lines: list[str] = []
+    inside = False
+    for line in text.splitlines():
+        stripped = line.strip()
+        is_heading = bool(stripped) and len(stripped) <= 60 and stripped.isupper()
+        if is_heading:
+            if inside:
+                break
+            inside = stripped == heading
+            continue
+        if inside:
+            lines.append(line)
+    return "\n".join(lines).strip()
+
+
+def flashcards(db: Session) -> list[dict]:
+    """One card per completed Lab lesson, across all subjects: topic on the front, THE IDEA on the back."""
+    stream_ids = [s.id for s in db.query(Stream).filter(Stream.name == STREAM_NAME).all()]
+    if not stream_ids:
+        return []
+    cards: list[dict] = []
+    lessons = (
+        db.query(Item)
+        .filter(Item.stream_id.in_(stream_ids), Item.status == ItemStatus.completed)
+        .all()
+    )
+    for item in lessons:
+        parsed = _parse_title(item.title)
+        if not parsed:
+            continue
+        subject, number = parsed
+        topic = item.title.split(":", 1)[1].strip() if ":" in item.title else item.title
+        description = item.description or ""
+        idea = _lesson_section(description, "THE IDEA")
+        if not idea:
+            # Older or fallback lessons without sections: use the text as-is.
+            idea = description.replace(_FALLBACK_PREFIX, "").strip()
+        cards.append(
+            {
+                "item_id": item.id,
+                "subject": subject,
+                "number": number,
+                "topic": topic,
+                "idea": idea,
+                "completed_at": item.updated_at.isoformat() if item.updated_at else None,
+            }
+        )
+    subject_order = {name: index for index, name in enumerate(SUBJECTS)}
+    cards.sort(key=lambda card: (subject_order.get(card["subject"], len(subject_order)), card["number"]))
+    return cards

@@ -5,14 +5,15 @@ import { PageLoading, PageShell } from '@/components/PageShell'
 import { Button } from '@/components/ui/button'
 import { api } from '@/lib/api'
 import { useQuery } from '@tanstack/react-query'
-import { GitBranch, List } from 'lucide-react'
+import { GitBranch, Layers, List } from 'lucide-react'
 
 interface DashboardProps {
   onViewItems?: () => void
   onViewStreams?: () => void
+  onViewFlashcards?: () => void
 }
 
-export function Dashboard({ onViewItems, onViewStreams }: DashboardProps) {
+export function Dashboard({ onViewItems, onViewStreams, onViewFlashcards }: DashboardProps) {
   const { data, isLoading, error } = useQuery({
     queryKey: ['dashboard'],
     queryFn: api.getDashboard,
@@ -39,6 +40,12 @@ export function Dashboard({ onViewItems, onViewStreams }: DashboardProps) {
         title="Today"
         actions={
           <>
+            {onViewFlashcards && (
+              <Button variant="ghost" size="md" onClick={onViewFlashcards} className="text-muted">
+                <Layers className="mr-1.5 h-4 w-4 opacity-60" />
+                Flash cards
+              </Button>
+            )}
             {onViewStreams && (
               <Button variant="ghost" size="md" onClick={onViewStreams} className="text-muted">
                 <GitBranch className="mr-1.5 h-4 w-4 opacity-60" />

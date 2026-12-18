@@ -37,3 +37,12 @@ class CaptureResponse(BaseModel):
     item_type: str
     stream_id: int
     stream_name: str
+
+
+class Flashcard(BaseModel):
+    item_id: int
+    subject: str
+    number: int
+    topic: str
+    idea: str
+    completed_at: str | None = None

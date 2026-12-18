@@ -35,7 +35,7 @@ export function PageShell({ title, subtitle, onBack, backLabel = 'Today', action
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.6, ease }}
-        className={`flex gap-6 ${onBack ? 'mb-12 flex-col' : 'mb-14 items-center justify-between'}`}
+        className={`flex gap-6 ${onBack ? 'mb-12 flex-col' : 'mb-14 flex-wrap items-center justify-between gap-y-3'}`}
       >
         <div className={onBack ? undefined : 'min-w-0'}>
           {onBack && (
@@ -52,7 +52,7 @@ export function PageShell({ title, subtitle, onBack, backLabel = 'Today', action
           <h1 className="page-title">{title}</h1>
           {subtitle && <p className="page-subtitle mt-2">{subtitle}</p>}
         </div>
-        {actions && <div className="flex shrink-0 flex-wrap items-center gap-1">{actions}</div>}
+        {actions && <div className="-ml-3 flex flex-wrap items-center gap-1 sm:ml-0">{actions}</div>}
       </motion.header>
       {children}
     </div>

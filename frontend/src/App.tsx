@@ -1,4 +1,5 @@
 import { Dashboard } from '@/components/Dashboard'
+import { FlashcardsPage } from '@/components/FlashcardsPage'
 import { ItemsPage } from '@/components/ItemsPage'
 import { StreamsPage } from '@/components/StreamsPage'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -13,13 +14,17 @@ const queryClient = new QueryClient({
   },
 })
 
-type View = 'dashboard' | 'items' | 'streams'
+type View = 'dashboard' | 'items' | 'streams' | 'flashcards'
 
 function AppContent() {
   const [view, setView] = useState<View>('dashboard')
 
   if (view === 'items') {
     return <ItemsPage onBack={() => setView('dashboard')} />
+  }
+
+  if (view === 'flashcards') {
+    return <FlashcardsPage onBack={() => setView('dashboard')} />
   }
 
   if (view === 'streams') {
@@ -30,6 +35,7 @@ function AppContent() {
     <Dashboard
       onViewItems={() => setView('items')}
       onViewStreams={() => setView('streams')}
+      onViewFlashcards={() => setView('flashcards')}
     />
   )
 }

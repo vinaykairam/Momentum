@@ -123,6 +123,15 @@ export interface LessonRef {
   title: string
 }
 
+export interface Flashcard {
+  item_id: number
+  subject: string
+  number: number
+  topic: string
+  idea: string
+  completed_at: string | null
+}
+
 export interface LabNeighbors {
   previous: LessonRef | null
   next: LessonRef | null
@@ -167,6 +176,7 @@ export const api = {
   deleteStream: (id: number) => fetchJson<void>(`/streams/${id}`, { method: 'DELETE' }),
   deleteItem: (id: number) => fetchJson<void>(`/items/${id}`, { method: 'DELETE' }),
   getItem: (id: number) => fetchJson<Item>(`/items/${id}`),
+  getFlashcards: () => fetchJson<Flashcard[]>('/flashcards'),
   getLabNeighbors: (id: number) => fetchJson<LabNeighbors>(`/items/${id}/lab-neighbors`),
   updateItem: (id: number, payload: UpdateItemPayload) =>
     fetchJson<Item>(`/items/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),

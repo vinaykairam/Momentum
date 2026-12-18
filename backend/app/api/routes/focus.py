@@ -4,8 +4,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.schemas.focus import CaptureRequest, CaptureResponse, DailyFocusResponse, DashboardResponse
+from app.schemas.focus import CaptureRequest, CaptureResponse, DailyFocusResponse, DashboardResponse, Flashcard
 from app.schemas.stream_suggestion import StreamSuggestionRequest, StreamSuggestionResponse
+from app.services import genius_lab
 from app.services.capture import capture_item
 from app.services.stream_classifier import suggest_stream_for_capture
 from app.services.momentum_engine import (
@@ -30,6 +31,12 @@ def get_dashboard(db: Session = Depends(get_db)) -> DashboardResponse:
     refresh_all_stream_momentum(db)
     db.commit()
     return DashboardResponse(todays_focus=generate_daily_focus(db))
+
+
+@router.get("/flashcards", response_model=list[Flashcard])
+def get_flashcards(db: Session = Depends(get_db)) -> list[dict]:
+    """A card for every completed Lab lesson, in every subject."""
+    return genius_lab.flashcards(db)
 
 
 @router.post("/capture/suggest-stream", response_model=StreamSuggestionResponse)
