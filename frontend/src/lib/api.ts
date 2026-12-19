@@ -144,6 +144,12 @@ async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
     headers: { 'Content-Type': 'application/json', ...init?.headers },
     ...init,
   })
+  if (res.status === 401) {
+    // Signed out or session expired: go through Google sign-in and come back here.
+    const next = window.location.pathname + window.location.search
+    window.location.href = `/auth/login?next=${encodeURIComponent(next)}`
+    throw new Error('Not signed in')
+  }
   if (!res.ok) {
     let message = `API error: ${res.status}`
     try {
@@ -162,9 +168,19 @@ async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json()
 }
 
+export interface Me {
+  email: string | null
+  auth_enabled: boolean
+}
+
 export const ITEMS_CSV_URL = `${API_BASE}/items/export.csv`
 
 export const api = {
+  getMe: async (): Promise<Me> => {
+    const res = await fetch('/auth/me')
+    if (!res.ok) throw new Error(`Auth error: ${res.status}`)
+    return res.json()
+  },
   getDashboard: () => fetchJson<Dashboard>('/dashboard'),
   getTodaysFocus: () => fetchJson<{ recommendations: FocusRecommendation[] }>('/focus/today'),
   getItems: () => fetchJson<Item[]>('/items'),

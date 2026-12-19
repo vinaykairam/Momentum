@@ -66,6 +66,31 @@ Copy `backend/.env.example` to `backend/.env`.
 | `REDIS_URL` | `redis://localhost:6379/0` | Reserved for future background jobs |
 | `GEMINI_API_KEY` | _(unset)_ | Google AI key for stream suggestions on capture (optional) |
 | `GEMINI_MODEL` | `gemini-3.5-flash` | Gemini model used for stream classification |
+| `AUTH_ENABLED` | `true` | Require Google sign-in for every page and API call |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | _(unset)_ | Google OAuth client for sign-in |
+| `ALLOWED_EMAILS` | _(empty)_ | Comma-separated Google accounts that may sign in |
+| `PUBLIC_URL` | _(unset)_ | Address people use, e.g. `https://momentum.example.com` (optional) |
+| `SESSION_DAYS` | `30` | How long a sign-in lasts |
+
+## Sign-in (Google)
+
+Momentum only lets in the Google accounts listed in `ALLOWED_EMAILS`.
+
+1. In [Google Cloud Console](https://console.cloud.google.com/apis/credentials), create an **OAuth client ID** of type **Web application**. (If asked, set up the consent screen as *External* and add yourself as a test user.)
+2. Under **Authorized redirect URIs**, add every address you open Momentum on, followed by `/auth/callback`, for example:
+   - `http://localhost:8080/auth/callback` (Docker on this machine)
+   - `http://localhost:5173/auth/callback` (Vite dev server)
+   - `https://momentum.example.com/auth/callback` (your public address)
+
+   Google only accepts `http://` for `localhost`; anything else must be `https://`.
+3. In `backend/.env`, set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, a random `SECRET_KEY` (`openssl rand -hex 32`) and `ALLOWED_EMAILS`.
+4. Restart the backend (`docker compose up -d --build`).
+
+**Adding people:** append their Google email to `ALLOWED_EMAILS` (comma-separated) and restart the backend. Removing an email signs that person out on their next request.
+
+Sign out from the icon on the Today page, or open `/auth/logout`.
+
+For local development without Google, set `AUTH_ENABLED=false`.
 
 ## Features
 
@@ -118,7 +143,7 @@ docker compose up --build
 | Service | URL |
 |---------|-----|
 | **App (UI)** | http://localhost:8080 |
-| **API** | http://localhost:8000 |
+| **API** | http://localhost:8000 (this machine only) |
 | **Health** | http://localhost:8000/health |
 
 The UI container proxies `/api` to the backend. Data is stored in a Docker volume (`momentum_data`) so it survives restarts.

@@ -5,7 +5,7 @@ import { PageLoading, PageShell } from '@/components/PageShell'
 import { Button } from '@/components/ui/button'
 import { api } from '@/lib/api'
 import { useQuery } from '@tanstack/react-query'
-import { GitBranch, Layers, List } from 'lucide-react'
+import { GitBranch, Layers, List, LogOut } from 'lucide-react'
 
 interface DashboardProps {
   onViewItems?: () => void
@@ -19,6 +19,7 @@ export function Dashboard({ onViewItems, onViewStreams, onViewFlashcards }: Dash
     queryFn: api.getDashboard,
     refetchInterval: 60_000,
   })
+  const { data: me } = useQuery({ queryKey: ['me'], queryFn: api.getMe, staleTime: Infinity })
 
   if (isLoading) return <PageLoading />
 
@@ -59,6 +60,18 @@ export function Dashboard({ onViewItems, onViewStreams, onViewFlashcards }: Dash
               </Button>
             )}
             <CaptureBox />
+            {me?.auth_enabled && (
+              <Button
+                variant="ghost"
+                size="md"
+                onClick={() => (window.location.href = '/auth/logout')}
+                className="text-muted"
+                title={me.email ? `Sign out ${me.email}` : 'Sign out'}
+                aria-label="Sign out"
+              >
+                <LogOut className="h-4 w-4 opacity-60" />
+              </Button>
+            )}
           </>
         }
       >
