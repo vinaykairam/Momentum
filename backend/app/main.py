@@ -1,16 +1,19 @@
 from __future__ import annotations
 
 import threading
+from urllib.parse import urlencode
 from contextlib import asynccontextmanager
 from datetime import date, timedelta
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
 from sqlalchemy import text
 
-from app.api.routes import focus, items, nojs, streams
+from app.api.routes import auth, focus, items, nojs, streams
+from app.core.auth import request_is_authorized
 from app.core.config import settings
 from app.core.database import Base, SessionLocal, engine, get_db
 from app.models import Item, Stream
@@ -195,6 +198,18 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title=settings.app_name, lifespan=lifespan)
 
+
+@app.middleware("http")
+async def require_sign_in(request: Request, call_next):
+    """Everything except /health and /auth/* needs a signed-in, allowed Google account."""
+    if request.method == "OPTIONS" or request_is_authorized(request):
+        return await call_next(request)
+    if request.url.path.startswith("/api/"):
+        return JSONResponse({"detail": "Not signed in"}, status_code=401)
+    target = request.url.path + (f"?{request.url.query}" if request.url.query else "")
+    return RedirectResponse(f"/auth/login?{urlencode({'next': target})}", status_code=302)
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
@@ -207,6 +222,7 @@ app.include_router(streams.router, prefix="/api")
 app.include_router(items.router, prefix="/api")
 app.include_router(focus.router, prefix="/api")
 app.include_router(nojs.router)
+app.include_router(auth.router)
 
 
 @app.get("/health")

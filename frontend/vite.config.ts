@@ -20,6 +20,10 @@ export default defineConfig({
         target: 'http://localhost:8000',
         changeOrigin: true,
       },
+      // Keep the browser's Host so Google redirects back to the dev server.
+      '/auth': {
+        target: 'http://localhost:8000',
+      },
       '/nojs': {
         target: 'http://localhost:8000',
         changeOrigin: true,

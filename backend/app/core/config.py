@@ -25,5 +25,17 @@ class Settings(BaseSettings):
     # Multiplies every Gemini request timeout; raise it for slower local models.
     gemini_timeout_scale: float = 1.0
 
+    # --- Google sign-in ---
+    # When true, every page and API call needs a signed-in Google account on the allowlist.
+    auth_enabled: bool = True
+    google_client_id: str | None = None
+    google_client_secret: str | None = None
+    # Comma-separated emails that may sign in. Empty means nobody can.
+    allowed_emails: str = ""
+    # The address people use to reach the app, e.g. https://momentum.example.com.
+    # Optional: without it, the address is taken from the request headers.
+    public_url: str | None = None
+    session_days: int = 30
+
 
 settings = Settings()
