@@ -19,3 +19,6 @@ venv/
 postgres_data/
 *.db
 .env.bak*
+
+# Java
+target/

@@ -1,17 +1,19 @@
-FROM python:3.11-slim
+# syntax=docker/dockerfile:1
+FROM maven:3.9-eclipse-temurin-21 AS build
+
+WORKDIR /src
+COPY backend/pom.xml .
+COPY backend/src ./src
+# The Maven cache survives between builds, so only changed dependencies are downloaded.
+RUN --mount=type=cache,target=/root/.m2 mvn -B -q -DskipTests package
+
+FROM eclipse-temurin:21-jre
 
 WORKDIR /app
-
-COPY backend/requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-
-COPY backend/app ./app
-COPY backend/docker-entrypoint.sh /docker-entrypoint.sh
-RUN chmod +x /docker-entrypoint.sh
-
-ENV PYTHONPATH=/app
-ENV DATABASE_URL=sqlite:////data/momentum.db
+COPY --from=build /src/target/momentum.jar /app/momentum.jar
+RUN useradd --system --no-create-home momentum
+USER momentum
 
 EXPOSE 8000
 
-ENTRYPOINT ["/docker-entrypoint.sh"]
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "/app/momentum.jar"]

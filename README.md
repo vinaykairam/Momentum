@@ -6,43 +6,74 @@ A personal operating system for daily focus — not a task manager. Organize lif
 
 | Layer | Tech |
 |-------|------|
-| Frontend | React, TypeScript, Vite, Tailwind CSS, TanStack Query, Zustand, Framer Motion |
-| Backend | FastAPI, SQLAlchemy, SQLite (dev) |
-| Data | `backend/momentum.db` (SQLite, local dev) |
+| Frontend | React, TypeScript, Vite, Tailwind CSS, TanStack Query, Zustand, Framer Motion (served by nginx) |
+| Backend | Java 21, Spring Boot 3, Spring Data JPA, Flyway |
+| Database | PostgreSQL 17 |
+
+Each runs in its own Docker container: `postgres`, `backend`, `frontend`.
 
 ## Project structure
 
 ```
 Momentum/
-├── backend/          # FastAPI API + momentum engine
-│   ├── app/
-│   │   ├── api/routes/   # streams, items, focus, capture
-│   │   ├── models/
-│   │   └── services/     # momentum_engine, capture
-│   ├── .env.example
-│   └── requirements.txt
-├── frontend/         # React SPA
-│   └── src/
-└── docker-compose.yml   # Optional Postgres + Redis (not required for local dev)
+├── backend/                       # Spring Boot API + momentum engine
+│   ├── pom.xml
+│   └── src/main/
+│       ├── java/com/momentum/
+│       │   ├── web/               # controllers: streams, items, focus, capture, nojs, auth
+│       │   ├── service/           # momentum engine, Lab, workouts, item coach, capture, Gemini
+│       │   ├── model/  repo/      # JPA entities and repositories
+│       │   └── config/
+│       └── resources/db/migration # Flyway SQL migrations (the schema)
+├── frontend/                      # React SPA + nginx config
+├── scripts/sqlite_to_postgres.py  # one-time import of the old SQLite database
+└── docker-compose.yml
 ```
 
-## Quick start
+## Quick start (Docker)
 
-### 1. Backend
+```bash
+cp .env.example .env                  # set POSTGRES_PASSWORD (openssl rand -hex 24) and TZ
+cp backend/.env.example backend/.env  # app settings, see Configuration
+docker compose up -d --build
+```
+
+| Service | URL |
+|---------|-----|
+| **App (UI)** | http://localhost:8080 |
+| **API** | http://localhost:8000 (this machine only) |
+| **Health** | http://localhost:8000/health |
+
+The UI container proxies `/api`, `/auth` and `/nojs` to the backend. Postgres is only reachable
+from the other containers; its data lives in the `postgres_data` volume. Flyway creates and
+upgrades the schema when the backend starts.
+
+```bash
+docker compose logs -f backend        # follow logs
+docker compose down                   # stop (data kept)
+docker compose exec postgres psql -U momentum   # SQL shell
+```
+
+**Backup / restore**
+
+```bash
+docker compose exec -T postgres pg_dump -U momentum -Fc momentum > momentum.dump
+docker compose exec -T postgres pg_restore -U momentum -d momentum --clean --if-exists < momentum.dump
+```
+
+## Local development
+
+Backend (needs JDK 21 and Maven, and a Postgres: `docker compose up -d postgres` plus a port mapping, or your own):
 
 ```bash
 cd backend
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env
-uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+DB_URL=jdbc:postgresql://localhost:5432/momentum DB_PASSWORD=... mvn spring-boot:run
+mvn test
 ```
 
-API: http://127.0.0.1:8000  
-Health: http://127.0.0.1:8000/health
+`KEY=value` lines in `backend/.env` are read when running from the `backend/` folder.
 
-### 2. Frontend
+Frontend:
 
 ```bash
 cd frontend
@@ -50,20 +81,17 @@ npm install
 npm run dev
 ```
 
-App: http://127.0.0.1:5173
-
-The Vite dev server proxies `/api` and `/health` to the backend on port 8000.
+App: http://127.0.0.1:5173. The Vite dev server proxies `/api` and `/health` to the backend on port 8000.
 
 ## Configuration
 
-Copy `backend/.env.example` to `backend/.env`.
+Copy `backend/.env.example` to `backend/.env`. Docker Compose sets the database settings itself.
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `DATABASE_URL` | `sqlite:///./momentum.db` | SQLite database path (relative to `backend/`) |
+| `DB_URL` / `DB_USER` / `DB_PASSWORD` | `jdbc:postgresql://localhost:5432/momentum` / `momentum` / `momentum` | Postgres connection (set by Compose) |
+| `TZ` | `UTC` | Time zone for "today" and the daily workout (set in `./.env` for Compose) |
 | `SEED_DEMO_DATA` | `false` | Load sample streams/items on first startup |
-| `DEBUG` | `true` | Debug mode |
-| `REDIS_URL` | `redis://localhost:6379/0` | Reserved for future background jobs |
 | `GEMINI_API_KEY` | _(unset)_ | Google AI key for stream suggestions on capture (optional) |
 | `GEMINI_MODEL` | `gemini-3.5-flash` | Gemini model used for stream classification |
 | `AUTH_ENABLED` | `true` | Require Google sign-in for every page and API call |
@@ -119,72 +147,19 @@ All routes are prefixed with `/api`.
 
 ## Data & reset
 
-Items and streams are stored in `backend/momentum.db`.
-
-To wipe everything and start fresh:
+Streams and items live in Postgres (Docker volume `postgres_data`). To wipe everything and start fresh:
 
 ```bash
-# Stop the backend first, then:
-rm backend/momentum.db
-# Restart backend — tables are recreated on startup
+docker compose down -v && docker compose up -d --build
 ```
 
-## Run with Docker
-
-Requires [Docker Desktop](https://www.docker.com/products/docker-desktop/) (or Docker Engine + Compose).
-
-From the project root (`Momentum/`, where `docker-compose.yml` lives):
+**Moving from the old SQLite version:** start the stack once (Flyway creates the tables), stop the
+backend, import, start it again:
 
 ```bash
-cd /path/to/Momentum
-docker compose up --build
+docker compose up -d --build && docker compose stop backend
+python3 scripts/sqlite_to_postgres.py --replace momentum.db \
+  | docker compose exec -T postgres psql -U momentum -d momentum -v ON_ERROR_STOP=1
+docker compose up -d
 ```
 
-| Service | URL |
-|---------|-----|
-| **App (UI)** | http://localhost:8080 |
-| **API** | http://localhost:8000 (this machine only) |
-| **Health** | http://localhost:8000/health |
-
-The UI container proxies `/api` to the backend. Data is stored in a Docker volume (`momentum_data`) so it survives restarts.
-
-**Stop**
-
-```bash
-docker compose down
-```
-
-**Stop and delete data**
-
-```bash
-docker compose down -v
-```
-
-**Run in background**
-
-```bash
-docker compose up --build -d
-docker compose logs -f
-```
-
-**Optional Postgres + Redis** (not wired into the app yet):
-
-```bash
-docker compose --profile extras up -d postgres redis
-```
-
-## Scripts
-
-**Frontend**
-
-```bash
-npm run dev      # dev server
-npm run build    # production build
-npm run preview  # preview production build
-```
-
-**Backend**
-
-```bash
-uvicorn app.main:app --reload --port 8000
-```
